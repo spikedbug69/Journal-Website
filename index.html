@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Log Follows — Spikedbug</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+:root{--bg:#000;--tq:#2fe0d0;--text:#d9f2ef;--dim:#6f9c98;--line:#12433e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:18px/1.65 'Source Serif 4',Georgia,serif}
+a{color:var(--tq)} :focus-visible{outline:2px solid var(--tq);outline-offset:3px}
+header{padding:48px 5vw 24px;border-bottom:2px solid var(--tq)}
+h1,h2,h3,nav{font-family:'Bricolage Grotesque',system-ui,sans-serif}
+header h1{margin:0;font-size:clamp(2.4rem,8vw,5.5rem);line-height:1;color:var(--tq)}
+header p{margin:12px 0 0;color:var(--dim)}
+.wrap{display:grid;grid-template-columns:220px minmax(0,1fr);gap:56px;padding:32px 5vw 80px}
+nav{display:flex;flex-direction:column;align-self:start;position:sticky;top:16px;max-height:90vh;overflow:auto}
+nav a{padding:10px 12px;text-decoration:none;color:var(--text);border-left:3px solid var(--line)}
+nav a small{display:block;color:var(--dim)}
+nav a[aria-current]{border-color:var(--tq);background:var(--tq);color:#000}
+nav a[aria-current] small{color:#000}
+article{max-width:70ch;overflow-wrap:break-word}
+article h1{color:var(--tq);margin-top:0;line-height:1.2}
+article h2{color:var(--tq);font-size:1.35rem;margin-top:2em}
+article hr{border:0;border-top:1px solid var(--line)}
+article img{max-width:100%}
+pre{background:#031614;border:1px solid var(--line);padding:16px;overflow:auto;font-size:.82em}
+code{color:var(--tq)}
+table{display:block;overflow:auto;border-collapse:collapse} td,th{border:1px solid var(--line);padding:6px 10px}
+blockquote{margin:0;padding-left:16px;border-left:3px solid var(--tq);color:var(--dim)}
+@media(max-width:720px){.wrap{grid-template-columns:1fr;gap:24px}nav{position:static;flex-direction:row}nav a{white-space:nowrap}}
+</style>
+</head>
+<body>
+<header>
+  <h1>New Log Follows</h1>
+  <p>Spikedbug’s daily journal. <a href="https://github.com/spikedbug69/New-Log-Follows">Source on GitHub</a></p>
+</header>
+<div class="wrap">
+  <nav aria-label="Entries"></nav>
+  <article>Loading entries…</article>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+const nav = document.querySelector('nav'), article = document.querySelector('article');
+let entries = [], shown = '';
+
+function render() {
+  if (!entries.length) { article.textContent = 'No entries yet. Push a DayXX/Readme.md to the repo.'; return; }
+  const e = entries.find(x => '#day-' + x.day === location.hash) || entries[0];
+  nav.replaceChildren(...entries.map(x => {
+    const a = document.createElement('a'), s = document.createElement('small');
+    a.href = '#day-' + x.day;
+    a.textContent = 'Day ' + x.day;
+    s.textContent = (x.text.match(/\d{2}\/\d{2}\/\d{2,4}|\d{4}-\d{2}-\d{2}/) || [''])[0];
+    a.append(s);
+    if (x === e) a.setAttribute('aria-current', 'page');
+    return a;
+  }));
+  const key = e.base + e.day;
+  if (key === shown) return;
+  shown = key;
+  article.innerHTML = DOMPurify.sanitize(marked.parse(e.text));
+  // Point relative images and links at the files in the repo
+  article.querySelectorAll('img[src], a[href]').forEach(el => {
+    const attr = el.tagName === 'IMG' ? 'src' : 'href', v = el.getAttribute(attr);
+    if (!/^([a-z]+:|#|\/\/)/i.test(v)) el.setAttribute(attr, new URL(v, e.base).href);
+  });
+}
+
+async function load() {
+  try {
+    const r = await fetch('/api/entries');
+    if (!r.ok) throw new Error();
+    entries = await r.json();
+    render();
+  } catch {
+    if (!entries.length) article.textContent = 'Couldn’t load entries from GitHub. Refresh in a few minutes.';
+  }
+}
+addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+setInterval(load, 300000);
+load();
+</script>
+</body>
+</html>
